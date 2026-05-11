@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pipeline Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0c0c0c;
+  --surface:#161616;
+  --surface2:#1e1e1e;
+  --surface3:#252525;
+  --border:rgba(255,255,255,0.07);
+  --border2:rgba(255,255,255,0.13);
+  --text:#efefef;
+  --muted:#666;
+  --muted2:#999;
+  --green:#4ade80;
+  --orange:#fb923c;
+  --blue:#60a5fa;
+  --purple:#a78bfa;
+  --red:#f87171;
+  --font:'DM Sans',sans-serif;
+  --mono:'DM Mono',monospace;
+}
+
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;min-height:100vh;}
+
+header{padding:1rem 2rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);z-index:100;}
+.logo{font-size:15px;font-weight:500;}
+.header-right{display:flex;align-items:center;gap:1rem;}
+#lastUpdated{font-size:11px;color:var(--muted);font-family:var(--mono);}
+.refresh-btn{padding:5px 12px;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--muted2);font-size:12px;cursor:pointer;font-family:var(--font);transition:all 0.15s;}
+.refresh-btn:hover{color:var(--text);border-color:rgba(255,255,255,0.25);}
+
+#status{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 57px);gap:0.5rem;}
+#status p{color:var(--muted);font-size:14px;}
+#status small{color:var(--muted);font-size:12px;font-family:var(--mono);}
+
+#dash{display:none;padding:1.5rem 2rem;max-width:1300px;margin:0 auto;}
+
+.filter-bar{display:flex;align-items:center;gap:10px;margin-bottom:1.75rem;flex-wrap:wrap;padding:1rem 1.25rem;background:var(--surface);border:1px solid var(--border);border-radius:10px;}
+.filter-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;}
+.time-btns{display:flex;gap:3px;}
+.tbtn{padding:4px 10px;background:transparent;border:1px solid var(--border2);border-radius:5px;color:var(--muted2);font-size:12px;cursor:pointer;font-family:var(--font);transition:all 0.15s;}
+.tbtn:hover{color:var(--text);}
+.tbtn.active{background:var(--surface3);color:var(--text);border-color:rgba(255,255,255,0.28);}
+.divider{width:1px;height:20px;background:var(--border2);}
+select{padding:4px 10px;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-size:12px;font-family:var(--font);cursor:pointer;outline:none;}
+select:focus{border-color:rgba(255,255,255,0.3);}
+.filter-count{font-size:11px;color:var(--muted);font-family:var(--mono);margin-left:auto;}
+.clear-btn{padding:4px 10px;background:transparent;border:1px solid var(--border2);border-radius:5px;color:var(--muted);font-size:11px;cursor:pointer;font-family:var(--font);}
+.clear-btn:hover{color:var(--red);border-color:var(--red);}
+
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:1.5rem;}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem 1.25rem;transition:border-color 0.15s;}
+.metric:hover{border-color:var(--border2);}
+.metric-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px;}
+.metric-value{font-size:24px;font-weight:500;font-family:var(--mono);line-height:1;}
+.metric-sub{font-size:11px;color:var(--muted);margin-top:5px;}
+.green{color:var(--green);}
+.orange{color:var(--orange);}
+.blue{color:var(--blue);}
+.purple{color:var(--purple);}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;margin-bottom:1.25rem;}
+@media(max-width:760px){.grid2{grid-template-columns:1fr;}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1.25rem;}
+.full-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1.25rem;margin-bottom:1.25rem;}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;}
+.card-title{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;}
+.card-action{font-size:11px;color:var(--muted);cursor:pointer;padding:3px 8px;border:1px solid var(--border2);border-radius:4px;}
+.card-action:hover{color:var(--text);}
+.chart-wrap{position:relative;width:100%;}
+
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;font-size:11px;color:var(--muted);}
+.legend span{display:flex;align-items:center;gap:4px;}
+.ld{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+
+.tabs{display:flex;gap:2px;background:var(--surface2);border-radius:7px;padding:3px;}
+.tab{padding:4px 12px;border-radius:5px;font-size:12px;cursor:pointer;color:var(--muted);border:none;background:transparent;font-family:var(--font);transition:all 0.15s;}
+.tab.active{background:var(--surface3);color:var(--text);}
+
+.sparkline-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);}
+.sparkline-row:last-child{border-bottom:none;}
+.spark-name{flex:0 0 150px;font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.spark-bar-wrap{flex:1;height:5px;background:var(--surface3);border-radius:3px;overflow:hidden;}
+.spark-bar{height:100%;border-radius:3px;transition:width 0.35s ease;}
+.spark-val{flex:0 0 60px;text-align:right;font-size:11px;color:var(--muted2);font-family:var(--mono);}
+
+.search-wrap{position:relative;margin-bottom:1rem;}
+.search-wrap input{width:100%;padding:8px 12px 8px 34px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:13px;font-family:var(--font);outline:none;}
+.search-wrap input::placeholder{color:var(--muted);}
+.search-wrap input:focus{border-color:rgba(255,255,255,0.25);}
+.search-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none;}
+
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+thead th{text-align:left;padding:8px 10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;user-select:none;}
+thead th:hover{color:var(--text);}
+thead th.sorted{color:var(--blue);}
+tbody tr{border-bottom:1px solid var(--border);transition:background 0.1s;}
+tbody tr:hover{background:var(--surface2);}
+tbody td{padding:8px 10px;color:var(--muted2);}
+tbody td.primary{color:var(--text);}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-family:var(--mono);text-transform:capitalize;}
+.badge-green{background:rgba(74,222,128,0.12);color:var(--green);}
+.badge-red{background:rgba(248,113,113,0.12);color:var(--red);}
+.badge-muted{background:var(--surface3);color:var(--muted2);}
+
+.pagination{display:flex;align-items:center;justify-content:space-between;margin-top:0.75rem;font-size:12px;color:var(--muted);}
+.page-btns{display:flex;gap:3px;}
+.pbtn{padding:4px 10px;background:transparent;border:1px solid var(--border2);border-radius:5px;color:var(--muted2);font-size:11px;cursor:pointer;font-family:var(--font);}
+.pbtn:hover{color:var(--text);}
+.pbtn.active{background:var(--surface2);color:var(--text);}
+.pbtn:disabled{opacity:0.3;cursor:default;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Pipeline Dashboard</div>
+  <div class="header-right">
+    <span id="lastUpdated"></span>
+    <button class="refresh-btn" onclick="loadData()">&#8635; Refresh</button>
+  </div>
+</header>
+
+<div id="status">
+  <p>Loading pipeline data...</p>
+  <small>fetching pipeline.json</small>
+</div>
+
+<div id="dash">
+
+  <div class="filter-bar">
+    <span class="filter-label">Period</span>
+    <div class="time-btns">
+      <button class="tbtn" onclick="setTime(1)" data-t="1">1M</button>
+      <button class="tbtn" onclick="setTime(3)" data-t="3">3M</button>
+      <button class="tbtn active" onclick="setTime(6)" data-t="6">6M</button>
+      <button class="tbtn" onclick="setTime(12)" data-t="12">1Y</button>
+      <button class="tbtn" onclick="setTime(24)" data-t="24">2Y</button>
+      <button class="tbtn" onclick="setTime(0)" data-t="0">All</button>
+    </div>
+    <div class="divider"></div>
+    <span class="filter-label">Puller</span>
+    <select id="pullerFilter" onchange="applyFilters()"><option value="">All</option></select>
+    <span class="filter-label">Source</span>
+    <select id="sourceFilter" onchange="applyFilters()"><option value="">All</option></select>
+    <span class="filter-label">Lender</span>
+    <select id="lenderFilter" onchange="applyFilters()"><option value="">All</option></select>
+    <span class="filter-label">Stage</span>
+    <select id="stageFilter" onchange="applyFilters()"><option value="">All</option></select>
+    <button class="clear-btn" onclick="clearFilters()">Clear</button>
+    <span class="filter-count" id="filterCount"></span>
+  </div>
+
+  <div class="metrics" id="metrics"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Deals by lead source</div>
+        <div class="card-action" onclick="toggleSourceSort()">sort ↕</div>
+      </div>
+      <div class="chart-wrap" style="height:240px"><canvas id="sourceChart" role="img" aria-label="Deals by lead source"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">Funded by lender</div></div>
+      <div class="chart-wrap" style="height:240px"><canvas id="lenderChart" role="img" aria-label="Funded by lender"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-header"><div class="card-title">Monthly deal volume</div></div>
+      <div class="chart-wrap" style="height:200px"><canvas id="volumeChart" role="img" aria-label="Monthly deal volume"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">Approval ratio over time</div></div>
+      <div class="legend">
+        <span><span class="ld" style="background:#4ade80"></span>Monthly</span>
+        <span><span class="ld" style="background:#60a5fa"></span>Rolling avg</span>
+      </div>
+      <div class="chart-wrap" style="height:180px"><canvas id="ratioChart" role="img" aria-label="Approval ratio over time"></canvas></div>
+    </div>
+  </div>
+
+  <div class="full-card">
+    <div class="card-header">
+      <div class="card-title">Pullers</div>
+      <div class="tabs">
+        <button class="tab active" onclick="setPullerView('deals',this)">Deals</button>
+        <button class="tab" onclick="setPullerView('funded',this)">Funded</button>
+        <button class="tab" onclick="setPullerView('ratio',this)">Approval %</button>
+      </div>
+    </div>
+    <div id="pullerBars"></div>
+  </div>
+
+  <div class="full-card">
+    <div class="card-header"><div class="card-title">All deals</div></div>
+    <div class="search-wrap">
+      <span class="search-icon">&#9906;</span>
+      <input type="text" id="tableSearch" placeholder="Search by puller, source, lender, stage..." oninput="renderTable()">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortTable('puller')">Puller</th>
+            <th onclick="sortTable('source')">Lead source</th>
+            <th onclick="sortTable('lender')">Lender</th>
+            <th onclick="sortTable('funded')">Funded</th>
+            <th onclick="sortTable('rate')">Sell rate</th>
+            <th onclick="sortTable('stage')">Stage</th>
+            <th onclick="sortTable('date')">Date</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <span id="pageInfo"></span>
+      <div class="page-btns" id="pageBtns"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const APPROVED=['funded','approved','paid out'];
+const DECLINED=['decline','fraud','dead'];
+let allDeals=[],filtered=[],charts={};
+let timeMonths=6,pullerView='deals',sourceSort='desc';
+let tableSortCol='date',tableSortDir=-1,tablePage=1,pageSize=20;
+let tableData=[];
+
+function loadData(){
+  fetch('pipeline.json?t='+Date.now())
+    .then(r=>{if(!r.ok)throw new Error('pipeline.json not found');return r.json();})
+    .then(data=>{
+      allDeals=data.map(d=>({
+        puller:d.Puller_Name||'Unknown',
+        source:d.Lead_Source2||'Unknown',
+        lender:d.Lender||'Unknown',
+        funded:parseFloat(d.Funded_Amount)||0,
+        stage:(d.Stage||'').toLowerCase(),
+        rate:parseFloat(d.Sell_Rate)||0,
+        date:d.Created_Time?new Date(d.Created_Time):null
+      }));
+      document.getElementById('status').style.display='none';
+      document.getElementById('dash').style.display='block';
+      document.getElementById('lastUpdated').textContent='updated '+new Date().toLocaleTimeString();
+      populateFilters();
+      applyFilters();
+    })
+    .catch(err=>{
+      document.getElementById('status').innerHTML=`<p style="color:var(--red)">${err.message}</p><small>make sure pipeline.json is in the same folder and open via npx serve .</small>`;
+    });
+}
+
+const isApproved=d=>APPROVED.some(s=>d.stage.includes(s));
+const isDeclined=d=>DECLINED.some(s=>d.stage.includes(s));
+
+function setTime(m){
+  timeMonths=m;
+  document.querySelectorAll('.tbtn').forEach(b=>b.classList.toggle('active',+b.dataset.t===m));
+  applyFilters();
+}
+
+function populateFilters(){
+  const uniq=(key)=>[...new Set(allDeals.map(d=>d[key]))].sort();
+  fillSelect('pullerFilter',uniq('puller'));
+  fillSelect('sourceFilter',uniq('source'));
+  fillSelect('lenderFilter',uniq('lender'));
+  const stages=[...new Set(allDeals.map(d=>d.stage).filter(Boolean))].sort();
+  fillSelect('stageFilter',stages);
+}
+
+function fillSelect(id,opts){
+  const sel=document.getElementById(id);
+  const cur=sel.value;
+  sel.innerHTML=`<option value="">All</option>`+opts.map(o=>`<option value="${o}"${o===cur?' selected':''}>${o}</option>`).join('');
+}
+
+function clearFilters(){
+  document.getElementById('pullerFilter').value='';
+  document.getElementById('sourceFilter').value='';
+  document.getElementById('lenderFilter').value='';
+  document.getElementById('stageFilter').value='';
+  applyFilters();
+}
+
+function applyFilters(){
+  const now=new Date();
+  const pf=document.getElementById('pullerFilter').value;
+  const sf=document.getElementById('sourceFilter').value;
+  const lf=document.getElementById('lenderFilter').value;
+  const stf=document.getElementById('stageFilter').value;
+  filtered=allDeals.filter(d=>{
+    if(timeMonths>0&&d.date){
+      const cutoff=new Date(now);
+      cutoff.setMonth(cutoff.getMonth()-timeMonths);
+      if(d.date<cutoff)return false;
+    }
+    if(pf&&d.puller!==pf)return false;
+    if(sf&&d.source!==sf)return false;
+    if(lf&&d.lender!==lf)return false;
+    if(stf&&d.stage!==stf)return false;
+    return true;
+  });
+  document.getElementById('filterCount').textContent=filtered.length.toLocaleString()+' deals';
+  renderAll();
+}
+
+function renderAll(){
+  renderMetrics();
+  renderSourceChart();
+  renderLenderChart();
+  renderVolumeChart();
+  renderRatioChart();
+  renderPullerBars();
+  tablePage=1;
+  renderTable();
+}
+function formatMoney(n) {
+  if (n >= 1e9) return '$' + (n/1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return '$' + (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return '$' + (n/1e3).toFixed(0) + 'K';
+  return '$' + n.toLocaleString();
+}
+function renderMetrics(){
+  const approved=filtered.filter(isApproved).length;
+  const totalFunded=filtered.reduce((s,d)=>s+d.funded,0);
+  const avgRate=filtered.length?filtered.reduce((s,d)=>s+d.rate,0)/filtered.length:0;
+  const ratio=filtered.length?(approved/filtered.length*100).toFixed(1):0;
+  const withFunded=filtered.filter(d=>d.funded>0);
+  const avgFunded=withFunded.length?totalFunded/withFunded.length:0;
+  document.getElementById('metrics').innerHTML=`
+    <div class="metric"><div class="metric-label">Total deals</div><div class="metric-value">${filtered.length.toLocaleString()}</div></div>
+    <div class="metric"><div class="metric-label">Total funded</div><div class="metric-value orange">${formatMoney(totalFunded)}</div></div>
+    <div class="metric"><div class="metric-label">Approved</div><div class="metric-value green">${approved.toLocaleString()}</div><div class="metric-sub">${ratio}% of total</div></div>
+    <div class="metric"><div class="metric-label">Avg sell rate</div><div class="metric-value blue">${avgRate.toFixed(2)}</div></div>
+    <div class="metric"><div class="metric-label">Avg funded</div><div class="metric-value">$${(avgFunded/1000).toFixed(0)}k</div></div>
+    <div class="metric"><div class="metric-label">Active pullers</div><div class="metric-value purple">${new Set(filtered.map(d=>d.puller)).size}</div></div>
+  `;
+}
+
+const dc=id=>{if(charts[id]){charts[id].destroy();delete charts[id];}};
+const gc='rgba(255,255,255,0.04)',tc='#555';
+
+function renderSourceChart(){
+  dc('sourceChart');
+  const counts=filtered.reduce((a,d)=>{a[d.source]=(a[d.source]||0)+1;return a;},{});
+  let entries=Object.entries(counts).sort((a,b)=>sourceSort==='desc'?b[1]-a[1]:a[1]-b[1]).slice(0,12);
+  charts['sourceChart']=new Chart(document.getElementById('sourceChart'),{
+    type:'bar',
+    data:{labels:entries.map(x=>x[0]),datasets:[{data:entries.map(x=>x[1]),backgroundColor:'#60a5fa33',borderColor:'#60a5fa',borderWidth:1}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:tc,font:{size:10},maxRotation:35},grid:{color:gc}},y:{ticks:{color:tc,stepSize:1},grid:{color:gc}}}}
+  });
+}
+
+function toggleSourceSort(){sourceSort=sourceSort==='desc'?'asc':'desc';renderSourceChart();}
+
+function renderLenderChart(){
+  dc('lenderChart');
+  const funded=filtered.reduce((a,d)=>{a[d.lender]=(a[d.lender]||0)+d.funded;return a;},{});
+  const top=Object.entries(funded).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  charts['lenderChart']=new Chart(document.getElementById('lenderChart'),{
+    type:'bar',
+    data:{labels:top.map(x=>x[0]),datasets:[{data:top.map(x=>Math.round(x[1])),backgroundColor:'#fb923c33',borderColor:'#fb923c',borderWidth:1}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'$'+ctx.raw.toLocaleString()}}},scales:{x:{ticks:{color:tc,font:{size:10},maxRotation:35},grid:{color:gc}},y:{ticks:{color:tc,callback:v=>'$'+(v/1000).toFixed(0)+'k'},grid:{color:gc}}}}
+  });
+}
+
+function renderVolumeChart(){
+  dc('volumeChart');
+  const monthly={};
+  filtered.forEach(d=>{
+    if(!d.date)return;
+    const k=`${d.date.getFullYear()}-${String(d.date.getMonth()+1).padStart(2,'0')}`;
+    monthly[k]=(monthly[k]||0)+1;
+  });
+  const sorted=Object.entries(monthly).sort((a,b)=>a[0].localeCompare(b[0]));
+  charts['volumeChart']=new Chart(document.getElementById('volumeChart'),{
+    type:'line',
+    data:{labels:sorted.map(x=>x[0]),datasets:[{data:sorted.map(x=>x[1]),borderColor:'#a78bfa',backgroundColor:'#a78bfa15',fill:true,tension:0.4,pointRadius:3,pointBackgroundColor:'#a78bfa'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:tc,font:{size:10},maxRotation:45},grid:{color:gc}},y:{ticks:{color:tc,stepSize:1},grid:{color:gc}}}}
+  });
+}
+
+function renderRatioChart(){
+  dc('ratioChart');
+  const monthly={};
+  filtered.forEach(d=>{
+    if(!d.date)return;
+    const k=`${d.date.getFullYear()}-${String(d.date.getMonth()+1).padStart(2,'0')}`;
+    if(!monthly[k])monthly[k]={total:0,approved:0};
+    monthly[k].total++;
+    if(isApproved(d))monthly[k].approved++;
+  });
+  const sorted=Object.entries(monthly).sort((a,b)=>a[0].localeCompare(b[0]));
+  const ratios=sorted.map(x=>parseFloat((x[1].approved/x[1].total*100).toFixed(1)));
+  const rolling=ratios.map((_,i)=>{
+    const w=ratios.slice(Math.max(0,i-5),i+1);
+    return parseFloat((w.reduce((a,b)=>a+b,0)/w.length).toFixed(1));
+  });
+  charts['ratioChart']=new Chart(document.getElementById('ratioChart'),{
+    type:'line',
+    data:{labels:sorted.map(x=>x[0]),datasets:[
+      {data:ratios,borderColor:'#4ade80',backgroundColor:'transparent',tension:0.3,pointRadius:2,borderWidth:1.5,borderDash:[4,3]},
+      {data:rolling,borderColor:'#60a5fa',backgroundColor:'#60a5fa15',fill:true,tension:0.4,pointRadius:2,borderWidth:2}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:tc,font:{size:10},maxRotation:45},grid:{color:gc}},y:{ticks:{color:tc,callback:v=>v+'%'},grid:{color:gc}}}}
+  });
+}
+
+function setPullerView(view,el){
+  pullerView=view;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderPullerBars();
+}
+
+function renderPullerBars(){
+  const map={};
+  filtered.forEach(d=>{
+    if(!map[d.puller])map[d.puller]={total:0,approved:0,funded:0};
+    map[d.puller].total++;
+    map[d.puller].funded+=d.funded;
+    if(isApproved(d))map[d.puller].approved++;
+  });
+  let entries=Object.entries(map);
+  if(pullerView==='deals')entries.sort((a,b)=>b[1].total-a[1].total);
+  else if(pullerView==='funded')entries.sort((a,b)=>b[1].funded-a[1].funded);
+  else entries.sort((a,b)=>(b[1].total?b[1].approved/b[1].total:0)-(a[1].total?a[1].approved/a[1].total:0));
+  entries=entries.slice(0,20);
+  const maxVal=Math.max(...entries.map(([,v])=>pullerView==='deals'?v.total:pullerView==='funded'?v.funded:v.total?v.approved/v.total*100:0),1);
+  document.getElementById('pullerBars').innerHTML=entries.map(([name,v])=>{
+    let val,display,color;
+    if(pullerView==='deals'){val=v.total;display=v.total;color='#a78bfa';}
+    else if(pullerView==='funded'){val=v.funded;display='$'+(v.funded/1000).toFixed(0)+'k';color='#fb923c';}
+    else{val=v.total?v.approved/v.total*100:0;display=val.toFixed(1)+'%';color=val>=50?'#4ade80':'#f87171';}
+    const pct=Math.round(val/maxVal*100);
+    return `<div class="sparkline-row">
+      <div class="spark-name" title="${name}">${name}</div>
+      <div class="spark-bar-wrap"><div class="spark-bar" style="width:${pct}%;background:${color}"></div></div>
+      <div class="spark-val">${display}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderTable(){
+  const q=document.getElementById('tableSearch').value.toLowerCase();
+  tableData=filtered.filter(d=>!q||[d.puller,d.source,d.lender,d.stage].some(v=>v.toLowerCase().includes(q)));
+  tableData.sort((a,b)=>{
+    let av=a[tableSortCol],bv=b[tableSortCol];
+    if(tableSortCol==='date'){av=av?av.getTime():0;bv=bv?bv.getTime():0;}
+    if(typeof av==='string')return av.localeCompare(bv)*tableSortDir;
+    return (av-bv)*tableSortDir;
+  });
+  const total=tableData.length,pages=Math.ceil(total/pageSize)||1;
+  if(tablePage>pages)tablePage=1;
+  const start=(tablePage-1)*pageSize,end=Math.min(start+pageSize,total);
+  document.getElementById('pageInfo').textContent=`${start+1}–${end} of ${total.toLocaleString()}`;
+  const pb=document.getElementById('pageBtns');
+  pb.innerHTML=`<button class="pbtn" onclick="goPage(${tablePage-1})" ${tablePage<=1?'disabled':''}>&#8592;</button>`;
+  for(let i=Math.max(1,tablePage-2);i<=Math.min(pages,tablePage+2);i++)
+    pb.innerHTML+=`<button class="pbtn${i===tablePage?' active':''}" onclick="goPage(${i})">${i}</button>`;
+  pb.innerHTML+=`<button class="pbtn" onclick="goPage(${tablePage+1})" ${tablePage>=pages?'disabled':''}>&#8594;</button>`;
+  const sc=s=>{if(APPROVED.some(x=>s.includes(x)))return 'badge-green';if(DECLINED.some(x=>s.includes(x)))return 'badge-red';return 'badge-muted';};
+  document.getElementById('tableBody').innerHTML=tableData.slice(start,end).map(d=>`
+    <tr>
+      <td class="primary">${d.puller}</td>
+      <td>${d.source}</td>
+      <td>${d.lender}</td>
+      <td style="font-family:var(--mono);color:var(--orange)">$${d.funded.toLocaleString()}</td>
+      <td style="font-family:var(--mono)">${d.rate.toFixed(2)}</td>
+      <td><span class="badge ${sc(d.stage)}">${d.stage||'—'}</span></td>
+      <td style="color:var(--muted);font-family:var(--mono)">${d.date?d.date.toLocaleDateString():'—'}</td>
+    </tr>`).join('');
+  document.querySelectorAll('thead th').forEach((th,i)=>{
+    const cols=['puller','source','lender','funded','rate','stage','date'];
+    th.classList.toggle('sorted',cols[i]===tableSortCol);
+  });
+}
+
+function sortTable(col){
+  if(tableSortCol===col)tableSortDir*=-1;else{tableSortCol=col;tableSortDir=-1;}
+  tablePage=1;renderTable();
+}
+
+function goPage(p){
+  const pages=Math.ceil(tableData.length/pageSize)||1;
+  if(p<1||p>pages)return;
+  tablePage=p;renderTable();
+}
+
+loadData();
+</script>
+</body>
+</html>
